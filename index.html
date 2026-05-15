@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>手机号查询系统</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Noto+Sans+SC:wght@300;400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #04050d;
+      --panel: #080c18;
+      --border: #0ff3;
+      --accent: #00f5ff;
+      --accent2: #ff2d78;
+      --accent3: #b400ff;
+      --text: #c8e6ff;
+      --dim: #3a5068;
+      --success: #00ff9d;
+      --fail: #ff2d78;
+      --glow: 0 0 12px #00f5ff88, 0 0 30px #00f5ff33;
+      --glow-red: 0 0 12px #ff2d7888, 0 0 30px #ff2d7833;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,245,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,245,255,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.15) 2px,
+        rgba(0,0,0,0.15) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+      animation: scanMove 8s linear infinite;
+    }
+
+    @keyframes scanMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 0 100px; }
+    }
+
+    .corner {
+      position: fixed;
+      width: 80px; height: 80px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .corner::before, .corner::after {
+      content: '';
+      position: absolute;
+      background: var(--accent);
+    }
+    .corner::before { width: 2px; height: 30px; }
+    .corner::after { width: 30px; height: 2px; }
+
+    .c-tl { top: 16px; left: 16px; }
+    .c-tl::before { top: 0; left: 0; }
+    .c-tl::after { top: 0; left: 0; }
+
+    .c-tr { top: 16px; right: 16px; }
+    .c-tr::before { top: 0; right: 0; }
+    .c-tr::after { top: 0; right: 0; }
+
+    .c-bl { bottom: 16px; left: 16px; }
+    .c-bl::before { bottom: 0; left: 0; }
+    .c-bl::after { bottom: 0; left: 0; }
+
+    .c-br { bottom: 16px; right: 16px; }
+    .c-br::before { bottom: 0; right: 0; }
+    .c-br::after { bottom: 0; right: 0; }
+
+    .watermark-tg {
+      position: fixed;
+      bottom: 20px;
+      left: 24px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      color: var(--accent3);
+      opacity: 0.75;
+      letter-spacing: 0.08em;
+      z-index: 100;
+      text-shadow: 0 0 8px var(--accent3);
+      line-height: 1.6;
+    }
+    .watermark-tg span { color: var(--accent); }
+
+    .watermark-top {
+      position: fixed;
+      top: 20px;
+      right: 24px;
+      font-family: 'Orbitron', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      opacity: 0.8;
+      letter-spacing: 0.15em;
+      z-index: 100;
+      text-shadow: 0 0 8px var(--accent);
+    }
+    .watermark-top span { color: var(--accent2); }
+
+    .panel {
+      position: relative;
+      z-index: 1;
+      width: min(520px, 94vw);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 40px 36px 36px;
+      box-shadow:
+        0 0 0 1px #0ff1,
+        0 0 40px #00f5ff14,
+        inset 0 0 60px #00f5ff06;
+      animation: panelIn 0.6s cubic-bezier(0.16,1,0.3,1) both;
+    }
+
+    @keyframes panelIn {
+      from { opacity: 0; transform: translateY(24px) scale(0.97); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    .panel-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 28px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: var(--glow);
+      animation: blink 2s ease-in-out infinite;
+    }
+    .dot:nth-child(2) { background: var(--accent2); box-shadow: var(--glow-red); animation-delay: 0.4s; }
+    .dot:nth-child(3) { background: var(--accent3); box-shadow: 0 0 10px var(--accent3); animation-delay: 0.8s; }
+    @keyframes blink {
+      0%,100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .panel-title {
+      margin-left: 8px;
+      font-family: 'Orbitron', monospace;
+      font-size: 13px;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-shadow: var(--glow);
+    }
+
+    h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(18px, 4vw, 26px);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: #fff;
+      text-shadow: var(--glow);
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      font-size: 11px;
+      color: var(--dim);
+      letter-spacing: 0.15em;
+      margin-bottom: 28px;
+    }
+
+    .input-group {
+      position: relative;
+      margin-bottom: 18px;
+    }
+    .input-label {
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      display: block;
+    }
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input-icon {
+      position: absolute;
+      left: 14px;
+      color: var(--accent);
+      font-size: 16px;
+      pointer-events: none;
+      z-index: 1;
+    }
+    input[type="text"] {
+      width: 100%;
+      background: #060a15;
+      border: 1px solid var(--dim);
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 16px;
+      letter-spacing: 0.12em;
+      padding: 14px 14px 14px 40px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      caret-color: var(--accent);
+    }
+    input[type="text"]::placeholder { color: var(--dim); font-size: 13px; }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      box-shadow: var(--glow), inset 0 0 20px #00f5ff08;
+    }
+    input.error { border-color: var(--fail); box-shadow: var(--glow-red); }
+    input.success { border-color: var(--success); box-shadow: 0 0 12px #00ff9d66; }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: 'Orbitron', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.25em;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.2s;
+      text-transform: uppercase;
+    }
+    .btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .btn:hover::before { opacity: 0.08; }
+    .btn:hover { box-shadow: var(--glow); }
+    .btn:active { transform: scale(0.99); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+    .btn span { position: relative; z-index: 1; }
+
+    .progress-wrap {
+      margin-top: 22px;
+      display: none;
+    }
+    .progress-wrap.visible { display: block; }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 10px;
+      letter-spacing: 0.15em;
+    }
+    .progress-label { color: var(--dim); }
+    .progress-pct { color: var(--accent); font-weight: 700; text-shadow: var(--glow); }
+    .progress-track {
+      width: 100%;
+      height: 3px;
+      background: #0d1a28;
+      position: relative;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent3), var(--accent));
+      width: 0%;
+      transition: width 0.1s linear;
+      box-shadow: 0 0 8px var(--accent);
+      position: relative;
+    }
+    .progress-bar::after {
+      content: '';
+      position: absolute;
+      right: 0; top: -3px;
+      width: 3px; height: 9px;
+      background: #fff;
+      box-shadow: 0 0 6px #fff;
+    }
+    .progress-steps {
+      margin-top: 12px;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--dim);
+      min-height: 16px;
+    }
+    .progress-steps.active { color: var(--accent); }
+
+    .result-card {
+      margin-top: 22px;
+      padding: 18px;
+      border: 1px solid transparent;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      display: none;
+      animation: resultIn 0.4s cubic-bezier(0.16,1,0.3,1) both;
+    }
+    @keyframes resultIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: none; }
+    }
+    .result-card.show { display: block; }
+
+    .result-card.success-card {
+      border-color: var(--success);
+      background: #00ff9d08;
+      box-shadow: 0 0 20px #00ff9d14;
+    }
+    .result-card.error-card {
+      border-color: var(--fail);
+      background: #ff2d7808;
+      box-shadow: 0 0 20px #ff2d7814;
+    }
+
+    .result-status {
+      font-family: 'Orbitron', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .result-status.ok { color: var(--success); text-shadow: 0 0 8px var(--success); }
+    .result-status.fail { color: var(--fail); text-shadow: 0 0 8px var(--fail); }
+
+    .result-icon { font-size: 14px; }
+    .result-rows { display: flex; flex-direction: column; gap: 6px; }
+    .result-row {
+      display: flex;
+      gap: 10px;
+    }
+    .result-key { color: var(--dim); min-width: 90px; }
+    .result-val { color: var(--text); }
+    .result-val.highlight { color: var(--accent); text-shadow: var(--glow); }
+
+    .result-divider {
+      border: none;
+      border-top: 1px solid #0ff2;
+      margin: 8px 0;
+    }
+    .result-section-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      color: var(--accent3);
+      text-shadow: 0 0 8px var(--accent3);
+      margin-bottom: 6px;
+      margin-top: 2px;
+    }
+    .game-id-val {
+      color: #ffcc00;
+      text-shadow: 0 0 8px #ffcc0066;
+      font-size: 13px;
+      letter-spacing: 0.15em;
+    }
+    .game-numid-val {
+      color: var(--accent2);
+      text-shadow: 0 0 8px #ff2d7866;
+      letter-spacing: 0.12em;
+    }
+
+    .err-msg {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--fail);
+      letter-spacing: 0.1em;
+      display: none;
+      text-shadow: var(--glow-red);
+    }
+    .err-msg.show { display: block; }
+
+    @keyframes glitch {
+      0%,100% { transform: none; }
+      20% { transform: skewX(-2deg) translateX(-2px); }
+      40% { transform: skewX(2deg) translateX(2px); }
+      60% { transform: none; }
+    }
+    .glitch { animation: glitch 0.3s ease both; }
+
+    .hex-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 20px;
+      overflow: hidden;
+      opacity: 0.18;
+      user-select: none;
+    }
+    .hex-item { font-size: 9px; color: var(--accent3); letter-spacing: 0.05em; }
+
+    /* ---- invite gate ---- */
+    #inviteGate { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+    #mainApp    { display: none; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+    #mainApp.visible { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="corner c-tl"></div>
+  <div class="corner c-tr"></div>
+  <div class="corner c-bl"></div>
+  <div class="corner c-br"></div>
+
+  <div class="watermark-tg">TG <span>凛冬你的神</span></div>
+  <div class="watermark-top">云希 &amp; <span>凛冬</span></div>
+
+  <!-- ===== INVITE GATE ===== -->
+  <div id="inviteGate">
+    <div class="panel" style="width:min(480px,94vw)">
+      <div class="panel-bar">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <span class="panel-title">ACCESS_CONTROL</span>
+      </div>
+
+      <h1>身份验证</h1>
+      <div class="subtitle">// IDENTITY VERIFICATION REQUIRED</div>
+
+      <div class="input-group">
+        <label class="input-label" for="inviteInput">邀请码 / INVITE CODE</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔑</span>
+          <input type="text" id="inviteInput" placeholder="输入邀请码..." autocomplete="off" />
+        </div>
+        <div class="err-msg" id="inviteErr">⚠ 邀请码错误联系lingdong</div>
+      </div>
+
+      <button class="btn" onclick="verifyInvite()">
+        <span>▶ 验证身份</span>
+      </button>
+
+      <div class="hex-row" id="hexRow1"></div>
+    </div>
+  </div>
+
+  <!-- ===== MAIN APP ===== -->
+  <div id="mainApp">
+    <div class="panel">
+      <div class="panel-bar">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <span class="panel-title">SYSTEM_ONLINE</span>
+      </div>
+
+      <h1>手机号查询</h1>
+      <div class="subtitle">// PHONE NUMBER INTELLIGENCE SYSTEM v2.4</div>
+
+      <div class="input-group">
+        <label class="input-label" for="phone">目标号码 / TARGET</label>
+        <div class="input-wrap">
+          <span class="input-icon">📡</span>
+          <input type="text" id="phone" placeholder="输入11位手机号码..." maxlength="11" autocomplete="off" />
+        </div>
+        <div class="err-msg" id="errMsg">⚠ 格式错误 — 请输入正确的11位手机号码</div>
+      </div>
+
+      <button class="btn" id="queryBtn" onclick="startQuery()">
+        <span id="btnText">▶ 开始查询</span>
+      </button>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-header">
+          <span class="progress-label">SCANNING DATABASE</span>
+          <span class="progress-pct" id="pctText">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="progress-steps" id="stepText"></div>
+      </div>
+
+      <div class="result-card" id="resultCard">
+        <div class="result-status" id="resultStatus"></div>
+        <div class="result-rows" id="resultRows"></div>
+      </div>
+
+      <div class="hex-row" id="hexRow2"></div>
+    </div>
+  </div>
+
+  <script>
+    const CORRECT_CODE = '#HYNiOkwiIwn9265!299lindong78/com';
+
+    /* ---- hex decoration ---- */
+    function fillHex(el) {
+      for (let i = 0; i < 40; i++) {
+        const s = document.createElement('span');
+        s.className = 'hex-item';
+        s.textContent = Math.floor(Math.random() * 256).toString(16).padStart(2, '0').toUpperCase();
+        el.appendChild(s);
+      }
+    }
+    fillHex(document.getElementById('hexRow1'));
+    fillHex(document.getElementById('hexRow2'));
+
+    /* ---- invite gate ---- */
+    const inviteInput = document.getElementById('inviteInput');
+    const inviteErr   = document.getElementById('inviteErr');
+
+    inviteInput.addEventListener('keydown', e => { if (e.key === 'Enter') verifyInvite(); });
+    inviteInput.addEventListener('input', () => {
+      inviteErr.classList.remove('show');
+      inviteInput.classList.remove('error');
+    });
+
+    function verifyInvite() {
+      if (inviteInput.value === CORRECT_CODE) {
+        document.getElementById('inviteGate').style.display = 'none';
+        document.getElementById('mainApp').classList.add('visible');
+      } else {
+        inviteInput.classList.add('error', 'glitch');
+        inviteErr.classList.add('show');
+        setTimeout(() => inviteInput.classList.remove('glitch'), 400);
+      }
+    }
+
+    /* ---- phone lookup ---- */
+    const steps = [
+      'INIT... 连接数据节点',
+      'PROBING... 归属地解析中',
+      'SCANNING... 运营商匹配',
+      'DECODING... 风险等级评估',
+      'VERIFYING... 数据交叉校验',
+      'COMPILING... 生成查询报告',
+    ];
+
+    const phoneInput  = document.getElementById('phone');
+    const errMsg      = document.getElementById('errMsg');
+    const progressWrap= document.getElementById('progressWrap');
+    const progressBar = document.getElementById('progressBar');
+    const pctText     = document.getElementById('pctText');
+    const stepText    = document.getElementById('stepText');
+    const resultCard  = document.getElementById('resultCard');
+    const resultStatus= document.getElementById('resultStatus');
+    const resultRows  = document.getElementById('resultRows');
+    const queryBtn    = document.getElementById('queryBtn');
+    const btnText     = document.getElementById('btnText');
+
+    phoneInput.addEventListener('input', () => {
+      phoneInput.value = phoneInput.value.replace(/\D/g, '');
+      errMsg.classList.remove('show');
+      phoneInput.classList.remove('error', 'success');
+    });
+    phoneInput.addEventListener('keydown', e => { if (e.key === 'Enter') startQuery(); });
+
+    function isValidPhone(num) {
+      return /^1[3-9]\d{9}$/.test(num);
+    }
+
+    const specialNumbers = {
+      '18255914581': {
+        isp: '中国移动',
+        city: '安徽 · 合肥',
+        risk: '低风险 ✓',
+        gameNames: ['李 拜 天'],
+        gameIds: ['341521', '201010', '052314'],
+      },
+      '18306231098': {
+        kind: 'full',
+        sections: [
+          {
+            rows: [
+              { label: '运营商', value: '中国移动' },
+              { label: '归属地', value: '江苏 · 苏州' },
+              { label: '区号', value: '0512' },
+              { label: '区划代码', value: '320500' },
+              { label: 'QQ号', value: '2310865833', color: '#ffcc00' },
+            ],
+          },
+          {
+            title: '◈ DEVICE · 18306231098',
+            rows: [
+              { label: '品牌型号', value: 'OPPO R9ST', color: '#ffcc00' },
+              { label: 'IMEI', value: '862532037057717' },
+              { label: '同机IMEI', value: '862532037057725 / 869762038651985' },
+              { label: 'TAC码', value: '86253203' },
+            ],
+          },
+          {
+            title: '◈ 户籍人员 · 程裕超',
+            rows: [
+              { label: '姓名', value: '程裕超', color: '#ffcc00' },
+              { label: '性别', value: '男' },
+              { label: '生肖', value: '猪' },
+              { label: '星座', value: '处女座' },
+              { label: '身份证号', value: '320581199509144519', color: '#ff2d78' },
+              { label: '出生年月', value: '1995年09月14日' },
+              { label: '出生地', value: '江苏省苏州市常熟市' },
+              { label: '户籍地址', value: '江苏省苏州市常熟市' },
+            ],
+          },
+          {
+            title: '◈ 关联手机1 · 13913666462 江苏苏州',
+            rows: [
+              { label: '号码', value: '139 1366 6462', color: '#00f5ff' },
+              { label: '运营商', value: '中国移动 · 苏州' },
+              { label: '关联人', value: '程裕超 / 陈妙清 / 于洪洋 / 王文亭' },
+              { label: 'QQ号', value: '513388133' },
+              { label: '邮箱', value: '513388133@qq.com / yhy399@163.com' },
+              { label: '微信ID', value: 'wxid_26cd0n4nuc7024', color: '#00f5ff' },
+              { label: '微博ID', value: '5460798156' },
+              { label: '品牌型号', value: 'Apple iPhone 12 Pro Max (A2412)', color: '#ffcc00' },
+              { label: 'IMEI', value: '358166960764816' },
+              { label: '华住会员', value: '王文亭 / 会员ID: 23446363' },
+              { label: '快递地址', value: '苏州市园区星港街中茵皇冠假日公寓 (a豹妞)' },
+              { label: '陈妙清身份证', value: '352202198605245724', color: '#ff2d78' },
+              { label: '陈妙清出生', value: '1986年05月24日 · 女 · 虎 · 双子座' },
+              { label: '陈妙清籍贯', value: '福建省宁德地区福安市' },
+            ],
+          },
+          {
+            title: '◈ 关联手机2 · 17751760525 江苏南京',
+            rows: [
+              { label: '号码', value: '177 5176 0525', color: '#00f5ff' },
+              { label: '运营商', value: '中国电信 · 南京' },
+              { label: '关联人', value: '程裕超' },
+              { label: 'QQ号', value: '404878114' },
+              { label: '品牌型号', value: 'Apple iPhone 6S Plus (A1699)', color: '#ffcc00' },
+              { label: 'IMEI', value: '354992070742960' },
+              { label: '快递地址', value: '南京市秦淮区光华路街道南京理工大学继续教育学院' },
+            ],
+          },
+          {
+            title: '◈ 关联手机3 · 18268137596 浙江杭州',
+            rows: [
+              { label: '号码', value: '182 6813 7596', color: '#00f5ff' },
+              { label: '运营商', value: '中国移动 · 杭州' },
+              { label: '关联人', value: '吕梦蝶 / 庄周梦蝶 / 夏霖铃 / 杨语珍 / 卢雨卉 / 刘强' },
+              { label: 'QQ号', value: '3337547905' },
+              { label: '微信ID', value: 'wxid_r3pyrsm1em8o22 (女)', color: '#00f5ff' },
+              { label: '品牌型号', value: 'Apple iPhone 12 (A2404)', color: '#ffcc00' },
+              { label: 'IMEI', value: '359763121030605' },
+              { label: '快递地址', value: '丽水市莲都区丽水职业技术学院19幢323 (吕梦蝶)' },
+              { label: '吕梦蝶身份证', value: '330183199707250083', color: '#ff2d78' },
+              { label: '吕梦蝶出生', value: '1997年07月25日 · 女 · 牛 · 狮子座' },
+              { label: '吕梦蝶籍贯', value: '浙江省杭州市富阳市' },
+              { label: '杨语珍身份证', value: '330123196902082628', color: '#ff2d78' },
+              { label: '杨语珍出生', value: '1969年02月08日 · 女 · 猴 · 水瓶座' },
+              { label: '杨语珍籍贯', value: '浙江省杭州市富阳县' },
+              { label: '卢雨卉身份证', value: '310112199103060028', color: '#ff2d78' },
+              { label: '卢雨卉出生', value: '1991年03月06日 · 女 · 羊 · 双鱼座' },
+              { label: '卢雨卉籍贯', value: '上海市闵行区' },
+              { label: '刘强身份证', value: '513622198308222655', color: '#ff2d78' },
+              { label: '刘强出生', value: '1983年08月22日 · 男 · 猪 · 狮子座' },
+              { label: '刘强籍贯', value: '四川省广安地区岳池县' },
+            ],
+          },
+          {
+            title: '◈ 关联手机4 · 18094010232 福建福州',
+            rows: [
+              { label: '号码', value: '180 9401 0232', color: '#00f5ff' },
+              { label: '运营商', value: '中国电信 · 福州' },
+            ],
+          },
+        ],
+      },
+      '13524776162': {
+        kind: 'multi',
+        isp: '中国移动',
+        city: '上海 · 上海',
+        area: '021',
+        areaCode: '310100',
+        wechatId: 'wxid_h0xi5rzmi9ze85',
+        alipayName: '月',
+        alipayGender: '女',
+        persons: [
+          {
+            name: '吴仁平',
+            idCard: '510623197703135112',
+            birth: '1977年03月13日',
+            gender: '男',
+            zodiacAnimal: '蛇',
+            zodiacSign: '双鱼座',
+            nativePlace: '四川省德阳市中江县',
+            address: '广东省深圳市南山区高新南区深港产学研基地大楼西',
+            email: '407549@qq.com',
+          },
+          {
+            name: '崔晓月',
+            idCard: '32098119790628522x',
+            birth: '1979年06月28日',
+            gender: '女',
+            zodiacAnimal: '羊',
+            zodiacSign: '巨蟹座',
+            nativePlace: '江苏省盐城市东台市',
+            address: '江苏省东台市唐洋镇张灶村一组124',
+          },
+        ],
+        relatedPhones: [
+          { number: '13524054099', city: '上海 · 上海', isp: '中国移动' },
+          { number: '13524074099', city: '上海 · 上海', isp: '中国移动' },
+          { number: '13823261219', city: '广东 · 深圳', isp: '中国移动' },
+        ],
+      },
+      '13814972284': {
+        kind: 'person',
+        name: '吴杰丽',
+        idCard: '342901198908014325',
+        birth: '1989年08月01日',
+        gender: '女',
+        zodiacAnimal: '蛇',
+        zodiacSign: '狮子座',
+        nativePlace: '安徽省贵池市',
+        isp: '中国移动',
+        area: '0512',
+        areaCode: '320500',
+        city: '江苏 · 苏州',
+        address: '安徽省池州市贵池区江口办事处先进村新建组51号',
+        coResidents: '詹嘉鑫(男·2014/03/12) / 詹嘉森(男·2016/11/27)',
+        otherPhones: '15058748023 / 15356539008',
+        politics: '群众',
+        volunteer: '团贵池区委 / 团池州市委',
+        phone1Model: 'Apple iPhone 6 (A1586)',
+        phone1Imei: '356148090894251',
+        phone2Model: 'Apple iPhone 7 (A1660)',
+        phone2Imei: '355830085797406',
+      },
+    };
+
+    function mockData(phone) {
+      const prefixes = {
+        '130':'中国联通','131':'中国联通','132':'中国联通','133':'中国电信',
+        '135':'中国移动','136':'中国移动','137':'中国移动','138':'中国移动',
+        '139':'中国移动','150':'中国移动','151':'中国移动','152':'中国移动',
+        '153':'中国电信','155':'中国联通','156':'中国联通','157':'中国移动',
+        '158':'中国移动','159':'中国移动','176':'中国联通','177':'中国电信',
+        '178':'中国移动','180':'中国电信','181':'中国电信','182':'中国移动',
+        '183':'中国移动','184':'中国移动','185':'中国联通','186':'中国联通',
+        '187':'中国移动','188':'中国移动','189':'中国电信',
+      };
+      const cities = ['北京','上海','广州','深圳','杭州','成都','武汉','西安','南京','重庆'];
+      const prefix = phone.slice(0, 3);
+      const isp = prefixes[prefix] || '中国移动';
+      const city = cities[parseInt(phone.slice(-4)) % cities.length];
+      const province = {'北京':'北京','上海':'上海','广州':'广东','深圳':'广东','杭州':'浙江','成都':'四川','武汉':'湖北','西安':'陕西','南京':'江苏','重庆':'重庆'}[city];
+      const riskLevels = ['低风险 ✓','低风险 ✓','低风险 ✓','中风险','高风险 ⚠'];
+      const risk = riskLevels[parseInt(phone.slice(-2)) % riskLevels.length];
+      return { isp, city: `${province} · ${city}`, risk };
+    }
+
+    let running = false;
+
+    function startQuery() {
+      if (running) return;
+      const val = phoneInput.value.trim();
+
+      errMsg.classList.remove('show');
+      resultCard.classList.remove('show', 'success-card', 'error-card');
+      phoneInput.classList.remove('error', 'success');
+
+      if (!isValidPhone(val)) {
+        phoneInput.classList.add('error', 'glitch');
+        errMsg.classList.add('show');
+        setTimeout(() => phoneInput.classList.remove('glitch'), 400);
+        resultCard.classList.add('show', 'error-card');
+        resultCard.style.display = 'block';
+        resultStatus.className = 'result-status fail';
+        resultStatus.innerHTML = `<span class="result-icon">✗</span> 查询失败`;
+        resultRows.innerHTML = `
+          <div class="result-row"><span class="result-key">错误代码</span><span class="result-val" style="color:var(--fail)">ERR_INVALID_FORMAT</span></div>
+          <div class="result-row"><span class="result-key">原因</span><span class="result-val">号码格式不正确，请输入1开头的11位大陆手机号</span></div>
+          <div class="result-row"><span class="result-key">输入值</span><span class="result-val" style="color:var(--fail)">${val || '(空)'}</span></div>
+        `;
+        return;
+      }
+
+      running = true;
+      queryBtn.disabled = true;
+      phoneInput.disabled = true;
+      btnText.textContent = '▶ 查询中...';
+      progressWrap.classList.add('visible');
+      stepText.className = 'progress-steps active';
+
+      let pct = 0;
+      let stepIdx = 0;
+      stepText.textContent = steps[0];
+
+      const interval = setInterval(() => {
+        const inc = Math.random() * 3 + 0.8;
+        pct = Math.min(pct + inc, 99);
+        progressBar.style.width = pct + '%';
+        pctText.textContent = Math.floor(pct) + '%';
+
+        const newStep = Math.floor(pct / (100 / steps.length));
+        if (newStep !== stepIdx && newStep < steps.length) {
+          stepIdx = newStep;
+          stepText.textContent = steps[stepIdx];
+        }
+
+        if (pct >= 99) {
+          clearInterval(interval);
+          progressBar.style.width = '100%';
+          pctText.textContent = '100%';
+          stepText.textContent = '✓ 查询完成';
+
+          setTimeout(() => {
+            progressWrap.classList.remove('visible');
+            resultCard.classList.add('show', 'success-card');
+            resultCard.style.display = 'block';
+            resultStatus.className = 'result-status ok';
+            resultStatus.innerHTML = `<span class="result-icon">✓</span> 查询成功`;
+
+            const special = specialNumbers[val];
+
+            if (special && special.kind === 'full') {
+              let html = `<div class="result-row"><span class="result-key">号码</span><span class="result-val highlight">${val.slice(0,3)} ${val.slice(3,7)} ${val.slice(7)}</span></div>`;
+              special.sections.forEach((sec, si) => {
+                if (si > 0) html += '<hr class="result-divider"/>';
+                if (sec.title) html += `<div class="result-section-label">${sec.title}</div>`;
+                sec.rows.forEach(r => {
+                  const style = r.color ? `color:${r.color};text-shadow:0 0 8px ${r.color}66` : '';
+                  html += `<div class="result-row"><span class="result-key">${r.label}</span><span class="result-val"${style ? ` style="${style}"` : ''}>${r.value}</span></div>`;
+                });
+              });
+              html += `<hr class="result-divider"/><div class="result-row"><span class="result-key">查询时间</span><span class="result-val">${new Date().toLocaleString('zh-CN')}</span></div>`;
+              resultRows.innerHTML = html;
+            } else if (special && special.kind === 'multi') {
+              let personsHtml = '';
+              special.persons.forEach((p, i) => {
+                personsHtml += `
+                  <hr class="result-divider"/>
+                  <div class="result-section-label">◈ PERSON ${i+1} · 户籍数据</div>
+                  <div class="result-row"><span class="result-key">姓名</span><span class="result-val game-id-val" style="font-size:13px;letter-spacing:0.15em">${p.name}</span></div>
+                  <div class="result-row"><span class="result-key">性别</span><span class="result-val">${p.gender}</span></div>
+                  <div class="result-row"><span class="result-key">生肖</span><span class="result-val">${p.zodiacAnimal}</span></div>
+                  <div class="result-row"><span class="result-key">星座</span><span class="result-val">${p.zodiacSign}</span></div>
+                  <div class="result-row"><span class="result-key">身份证号</span><span class="result-val game-numid-val">${p.idCard}</span></div>
+                  <div class="result-row"><span class="result-key">出生年月</span><span class="result-val">${p.birth}</span></div>
+                  <div class="result-row"><span class="result-key">出生地</span><span class="result-val">${p.nativePlace}</span></div>
+                  <div class="result-row"><span class="result-key">户籍地址</span><span class="result-val">${p.address}</span></div>
+                  ${p.email ? `<div class="result-row"><span class="result-key">邮箱</span><span class="result-val highlight">${p.email}</span></div>` : ''}
+                `;
+              });
+              let relatedHtml = '';
+              special.relatedPhones.forEach((rp, i) => {
+                relatedHtml += `<div class="result-row"><span class="result-key">关联手机${i+1}</span><span class="result-val highlight">${rp.number}  ${rp.city}  ${rp.isp}</span></div>`;
+              });
+              resultRows.innerHTML = `
+                <div class="result-row"><span class="result-key">号码</span><span class="result-val highlight">${val.slice(0,3)} ${val.slice(3,7)} ${val.slice(7)}</span></div>
+                <div class="result-row"><span class="result-key">运营商</span><span class="result-val">${special.isp}</span></div>
+                <div class="result-row"><span class="result-key">归属地</span><span class="result-val">${special.city}</span></div>
+                <div class="result-row"><span class="result-key">区号</span><span class="result-val">${special.area}</span></div>
+                <div class="result-row"><span class="result-key">区划代码</span><span class="result-val">${special.areaCode}</span></div>
+                <hr class="result-divider"/>
+                <div class="result-section-label">◈ SOCIAL BINDING</div>
+                <div class="result-row"><span class="result-key">微信ID</span><span class="result-val highlight">${special.wechatId}</span></div>
+                <div class="result-row"><span class="result-key">支付宝姓名</span><span class="result-val game-id-val">${special.alipayName}</span></div>
+                <div class="result-row"><span class="result-key">支付宝性别</span><span class="result-val">${special.alipayGender}</span></div>
+                ${personsHtml}
+                <hr class="result-divider"/>
+                <div class="result-section-label">◈ RELATED PHONES</div>
+                ${relatedHtml}
+                <hr class="result-divider"/>
+                <div class="result-row"><span class="result-key">查询时间</span><span class="result-val">${new Date().toLocaleString('zh-CN')}</span></div>
+              `;
+            } else if (special && special.kind === 'person') {
+              resultRows.innerHTML = `
+                <div class="result-row"><span class="result-key">号码</span><span class="result-val highlight">${val.slice(0,3)} ${val.slice(3,7)} ${val.slice(7)}</span></div>
+                <div class="result-row"><span class="result-key">姓名</span><span class="result-val game-id-val" style="font-size:13px;letter-spacing:0.15em">${special.name}</span></div>
+                <div class="result-row"><span class="result-key">性别</span><span class="result-val">${special.gender}</span></div>
+                <div class="result-row"><span class="result-key">生肖</span><span class="result-val">${special.zodiacAnimal}</span></div>
+                <div class="result-row"><span class="result-key">星座</span><span class="result-val">${special.zodiacSign}</span></div>
+                <div class="result-row"><span class="result-key">运营商</span><span class="result-val">${special.isp}</span></div>
+                <div class="result-row"><span class="result-key">归属地</span><span class="result-val">${special.city}</span></div>
+                <div class="result-row"><span class="result-key">区号</span><span class="result-val">${special.area}</span></div>
+                <div class="result-row"><span class="result-key">区划代码</span><span class="result-val">${special.areaCode}</span></div>
+                <hr class="result-divider"/>
+                <div class="result-section-label">◈ IDENTITY DATA</div>
+                <div class="result-row"><span class="result-key">身份证号</span><span class="result-val game-numid-val">${special.idCard}</span></div>
+                <div class="result-row"><span class="result-key">出生年月</span><span class="result-val">${special.birth}</span></div>
+                <div class="result-row"><span class="result-key">出生地</span><span class="result-val">${special.nativePlace}</span></div>
+                <div class="result-row"><span class="result-key">政治面目</span><span class="result-val">${special.politics}</span></div>
+                <div class="result-row"><span class="result-key">志愿者</span><span class="result-val">${special.volunteer}</span></div>
+                <hr class="result-divider"/>
+                <div class="result-section-label">◈ RESIDENCE DATA</div>
+                <div class="result-row"><span class="result-key">户籍地址</span><span class="result-val">${special.address}</span></div>
+                <div class="result-row"><span class="result-key">同户人员</span><span class="result-val">${special.coResidents}</span></div>
+                <div class="result-row"><span class="result-key">关联手机</span><span class="result-val highlight">${special.otherPhones}</span></div>
+                <hr class="result-divider"/>
+                <div class="result-section-label">◈ DEVICE DATA</div>
+                <div class="result-row"><span class="result-key">手机1型号</span><span class="result-val game-id-val">${special.phone1Model}</span></div>
+                <div class="result-row"><span class="result-key">手机1 IMEI</span><span class="result-val">${special.phone1Imei}</span></div>
+                <div class="result-row"><span class="result-key">手机2型号</span><span class="result-val game-id-val">${special.phone2Model}</span></div>
+                <div class="result-row"><span class="result-key">手机2 IMEI</span><span class="result-val">${special.phone2Imei}</span></div>
+                <hr class="result-divider"/>
+                <div class="result-row"><span class="result-key">查询时间</span><span class="result-val">${new Date().toLocaleString('zh-CN')}</span></div>
+              `;
+            } else if (special) {
+              resultRows.innerHTML = `
+                <div class="result-row"><span class="result-key">号码</span><span class="result-val highlight">${val.slice(0,3)} ${val.slice(3,7)} ${val.slice(7)}</span></div>
+                <div class="result-row"><span class="result-key">运营商</span><span class="result-val">${special.isp}</span></div>
+                <div class="result-row"><span class="result-key">归属地</span><span class="result-val">${special.city}</span></div>
+                <div class="result-row"><span class="result-key">风险评级</span><span class="result-val" style="color:var(--success)">${special.risk}</span></div>
+                <hr class="result-divider"/>
+                <div class="result-section-label">◈ GAME IDENTITY DATA</div>
+                <div class="result-row"><span class="result-key">游戏昵称</span><span class="result-val game-id-val">${special.gameNames.join(' / ')}</span></div>
+                <div class="result-row"><span class="result-key">数字ID_1</span><span class="result-val game-numid-val">${special.gameIds[0]}</span></div>
+                <div class="result-row"><span class="result-key">数字ID_2</span><span class="result-val game-numid-val">${special.gameIds[1]}</span></div>
+                <div class="result-row"><span class="result-key">数字ID_3</span><span class="result-val game-numid-val">${special.gameIds[2]}</span></div>
+                <hr class="result-divider"/>
+                <div class="result-row"><span class="result-key">查询时间</span><span class="result-val">${new Date().toLocaleString('zh-CN')}</span></div>
+              `;
+            } else {
+              const data = mockData(val);
+              resultRows.innerHTML = `
+                <div class="result-row"><span class="result-key">号码</span><span class="result-val highlight">${val.slice(0,3)} ${val.slice(3,7)} ${val.slice(7)}</span></div>
+                <div class="result-row"><span class="result-key">运营商</span><span class="result-val">${data.isp}</span></div>
+                <div class="result-row"><span class="result-key">归属地</span><span class="result-val">${data.city}</span></div>
+                <div class="result-row"><span class="result-key">风险评级</span><span class="result-val" style="color:${data.risk.includes('高') ? 'var(--fail)' : data.risk.includes('中') ? '#ffcc00' : 'var(--success)'}">${data.risk}</span></div>
+                <div class="result-row"><span class="result-key">查询时间</span><span class="result-val">${new Date().toLocaleString('zh-CN')}</span></div>
+              `;
+            }
+
+            phoneInput.classList.add('success');
+            running = false;
+            queryBtn.disabled = false;
+            phoneInput.disabled = false;
+            btnText.textContent = '▶ 重新查询';
+          }, 400);
+        }
+      }, 40);
+    }
+  </script>
+</body>
+</html>
